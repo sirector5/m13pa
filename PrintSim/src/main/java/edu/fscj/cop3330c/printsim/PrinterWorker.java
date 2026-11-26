@@ -28,26 +28,28 @@ public class PrinterWorker implements Runnable {
         long lastAddedTime = System.currentTimeMillis();
 
         while (true) {
-
+            // added thread IDs for readability 11/26
             System.out.println("Thread ID: " + Thread.currentThread().getId() +
                     " Obtaining the next documents...");
 
             String document =
                     documentRepository.getNextDocument();
 
+            //added "break" statement 11/26
             if (document != null) {
                 lastAddedTime = System.currentTimeMillis(); // Reset the last added time
                 printer.addDocument(document);
             } else {
-                System.out.println("No more documents in the repository.");
+                System.out.println("No more documents in thread " + Thread.currentThread().getId() + " repository.");
+                break;
             }
 
-            System.out.println("Checking the queue...");
+            System.out.println("Thread " + Thread.currentThread().getId() + " checking the queue...");
             printer.processQueue(); // Delegate behavior to the current state
 
             // Exit condition: more than maxIdleTime seconds with no new documents added
             if (System.currentTimeMillis() - lastAddedTime > maxIdleTime * 1000) {
-                System.out.println("Idle time exceeded. Worker thread exiting...");
+                System.out.println("Idle time exceeded. Worker thread " + Thread.currentThread().getId() + " exiting...");
                 break;
             }
         }

@@ -1,12 +1,14 @@
 // Printer.java
-// D. Singletary
-// 11/17/24
+// S. Rector
+// 11/26/26
 // printer simulation
 
 package edu.fscj.cop3330c.printsim;
 
 import java.util.LinkedList;
 import java.util.Queue;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 
 class IdleState implements PrinterState {
     @Override
@@ -50,10 +52,12 @@ public class Printer {
     private Queue<PrintJob> printQueue;
     private static int jobCounter = 0;
     private PrinterState state;
+    private final Lock lock;
 
     public Printer() {
         printQueue = new LinkedList<>();
         state = new IdleState(); // Start in IdleState
+        lock = new ReentrantLock();
     }
 
     public void setState(PrinterState state) {
@@ -65,18 +69,37 @@ public class Printer {
     }
 
     public boolean hasPendingJobs() {
-        return !printQueue.isEmpty();
+        //added try/catch block with lock 11/26
+        try {
+            lock.lock();
+            return !printQueue.isEmpty();
+        }finally{
+            lock.unlock();
+        }
     }
 
     public PrintJob pollJob() {
-         return printQueue.poll();
+        //added try/catch block with lock 11/26
+        try {
+            lock.lock();
+            return printQueue.poll();
+        }finally{
+            lock.unlock();
+        }
     }
 
     public void addDocument(String document) {
         PrintJob job = new PrintJob(document, ++jobCounter);
-        printQueue.offer(job);
-        System.out.println("Document added to the queue: " +
-                document + " (Job #" + job.getJobNumber() + ")");
+
+        //added try/catch block with lock 11/26
+        try {
+            lock.lock();
+            printQueue.offer(job);
+            System.out.println("Document added to the queue: " +
+                    document + " (Job #" + job.getJobNumber() + ")");
+        }finally{
+            lock.unlock();
+        }
     }
 
     public void print(PrintJob job) {
@@ -101,17 +124,28 @@ public class Printer {
         Printer printer = new Printer();
         DocumentRepository documentRepository = new DocumentRepository();
 
-        // Create and start a worker thread
-        PrinterWorker worker = new PrinterWorker(printer,
+        // Create and start 3 worker threads
+        // Added multiple worker threads 11/26
+        PrinterWorker worker1 = new PrinterWorker(printer,
+                documentRepository, MAX_IDLE);
+        PrinterWorker worker2 = new PrinterWorker(printer,
+                documentRepository, MAX_IDLE);
+        PrinterWorker worker3 = new PrinterWorker(printer,
                 documentRepository, MAX_IDLE);
 
-        Thread workerThread = new Thread(worker);
+        Thread workerThread1 = new Thread(worker1);
+        Thread workerThread2 = new Thread(worker2);
+        Thread workerThread3 = new Thread(worker3);
 
-        workerThread.start();
+        workerThread1.start();
+        workerThread2.start();
+        workerThread3.start();
 
         try {
             // Wait for all worker threads to finish and record the time
-            workerThread.join();
+            workerThread1.join();
+            workerThread2.join();
+            workerThread3.join();
         } catch (InterruptedException e) {
             System.out.println(
                     "Main thread interrupted while waiting for worker threads.");
